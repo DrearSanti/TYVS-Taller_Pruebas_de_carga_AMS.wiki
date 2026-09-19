@@ -44,6 +44,8 @@ Con 17 ms contra un objetivo de 300 ms, el sistema consume el 5,7 % de su presup
 
 Conviene matizar la conclusión: el escenario usa modelo cerrado, donde cada usuario virtual espera la respuesta antes de enviar la siguiente petición. Si el servicio se degrada, recibe menos carga en lugar de más, de modo que esta medición describe el comportamiento bajo carga autorregulada y no bajo carga acumulada como la del tráfico real.
 
+El detalle del resumen aporta dos datos que el reporte en pantalla redondea. El p95 real fue de 17,26 ms, y el máximo alcanzó 265,66 ms frente a un promedio de 6,96 ms. Una petición que tarda cuarenta veces más que el promedio, en una corrida sin errores y con el p95 estable, no es congestión: es la firma característica de una pausa de recolección de basura. Queda por debajo del SLO de 300 ms, pero señala dónde mirar con métricas del servidor.
+
 ### Captura de pantalla de la salida de k6 al finalizar el escenario stress
 <img src="https://github.com/user-attachments/assets/2cc026ee-45c0-4f4f-b209-766b1b59dc77" width="700">
 
@@ -113,9 +115,28 @@ La misma corrida muestra un máximo de 330 ms frente a un promedio de 0,62 ms. U
 
 ## Valor de p99
 
-Los scripts declaran un threshold de p99 menor a 800 ms y lo reportan como cumplido en los tres escenarios. Sin embargo, la configuración de `summaryTrendStats` del script incluye promedio, mínimo, mediana, máximo, p90 y p95, pero no p99, de modo que el valor numérico no aparece en los resúmenes generados.
+Los scripts declaran un threshold de p99 menor a 800 ms y lo reportan como cumplido en los tres escenarios. Sin embargo, la configuración de summaryTrendStats del script incluye promedio, mínimo, mediana, máximo, p90 y p95, pero no p99, de modo que el valor numérico no aparece en los resúmenes generados.
 
-Se sabe entonces que el p99 estuvo por debajo de 800 ms en las tres corridas, pero no cuánto exactamente. Recuperar esa cifra exige agregar `p(99)` a la lista y volver a ejecutar los escenarios.
+Extracto de perf/results/load.json que evidencia ambas cosas:
+
+"http_req_duration{status:200}": {
+  "values": {
+    "avg": 6.960759653377343,
+    "min": 0,
+    "med": 5.5144,
+    "max": 265.6568,
+    "p(90)": 13.9439,
+    "p(95)": 17.2577
+  },
+  "thresholds": {
+    "p(95)<300": { "ok": true },
+    "p(99)<800": { "ok": true }
+  }
+}
+
+El threshold aparece evaluado y cumplido, pero el percentil no figura entre los valores publicados. k6 lo calcula internamente para decidir si el umbral se cruza, sin incluirlo en el resumen.
+
+Se sabe entonces que el p99 estuvo por debajo de 800 ms en las tres corridas, pero no cuánto exactamente. Recuperar la cifra exige agregar p(99) a summaryTrendStats y volver a ejecutar los escenarios.
 
 ## Correlación con métricas del servidor
 
