@@ -24,8 +24,8 @@ La lectura de estos porcentajes es la que da sentido al ejercicio. Multiplicando
 
 En ninguna corrida se llegó cerca del SLO de 300 ms. Con 600 usuarios virtuales, el p95 se quedó en el 14 % del presupuesto de latencia disponible.
 
-CAPTURA: salida de k6 al finalizar el escenario baseline
-<img width="1917" height="580" alt="image" src="https://github.com/user-attachments/assets/fae1604d-101d-4242-b62d-19988d1fbd7b" />
+### CAPTURA: salida de k6 al finalizar el escenario baseline
+<img src="https://github.com/user-attachments/assets/fae1604d-101d-4242-b62d-19988d1fbd7b" width="700">
 
 [CAPTURA: salida de k6 al finalizar el escenario load]
 
