@@ -27,9 +27,33 @@ En ninguna corrida se llegó cerca del SLO de 300 ms. Con 600 usuarios virtuales
 ### CAPTURA: salida de k6 al finalizar el escenario baseline
 <img src="https://github.com/user-attachments/assets/fae1604d-101d-4242-b62d-19988d1fbd7b" width="700">
 
-[CAPTURA: salida de k6 al finalizar el escenario load]
+Veinte usuarios virtuales constantes durante cinco minutos produjeron 58 357 peticiones, equivalentes a 195 por segundo sostenidos. Frente al throughput de referencia de 100 peticiones por segundo, el sistema entrega casi el doble en su configuración más conservadora.
 
-[CAPTURA: salida de k6 al finalizar el escenario stress]
+El percentil 95 de 4 ms representa el 1,3 % del presupuesto de latencia de 300 ms. Las cuatro validaciones del script quedaron en verde.
+
+La tasa de resultado de negocio incorrecto fue de cero sobre 58 357 peticiones. Este dato tiene más peso del que aparenta: no significa solo que el servicio respondió, sino que respondió lo correcto en las seis clases de equivalencia del dataset, incluidos los dos valores límite que separan las clases más fáciles de confundir. La regla de edad distinguió correctamente el caso de 120 años, que debe aceptarse, del de 121, que debe rechazarse. Bajo carga ligera esto es lo esperable, y su valor está en servir de referencia: cualquier aparición de resultados incorrectos en los escenarios siguientes sería atribuible a la carga y no a un error de la lógica.
+
+### CAPTURA: salida de k6 al finalizar el escenario load
+<img src="https://github.com/user-attachments/assets/fe7280bd-2e0a-41c7-9ff9-30693c26fabe" width="700">
+
+Rampa de cero a doscientos usuarios virtuales en dos minutos, diez sosteniendo y dos de descenso. Resultado: 1 338 920 peticiones a 1 594 por segundo de promedio, p95 de 17 ms y cero resultados de negocio incorrectos. Los cuatro thresholds en verde.
+
+Frente al baseline, diez veces más usuarios produjeron ocho veces más throughput y poco más de cuatro veces más latencia. Ese crecimiento proporcional indica un sistema en régimen lineal, repartiendo capacidad entre más clientes sin encolar: un sistema saturado mostraría el throughput estancado y la latencia disparándose de forma abrupta.
+
+Con 17 ms contra un objetivo de 300 ms, el sistema consume el 5,7 % de su presupuesto de latencia atendiendo la demanda esperada. Cumple el SLO con holgura.
+
+Conviene matizar la conclusión: el escenario usa modelo cerrado, donde cada usuario virtual espera la respuesta antes de enviar la siguiente petición. Si el servicio se degrada, recibe menos carga en lugar de más, de modo que esta medición describe el comportamiento bajo carga autorregulada y no bajo carga acumulada como la del tráfico real.
+
+### CAPTURA: salida de k6 al finalizar el escenario stress
+<img src="https://github.com/user-attachments/assets/2cc026ee-45c0-4f4f-b209-766b1b59dc77" width="700">
+
+Rampa de doscientos a seiscientos usuarios virtuales en cinco minutos, sosteniendo tres. Resultado: 2 190 256 peticiones a 3 650 por segundo de promedio, p95 de 43 ms y una tasa de resultado incorrecto de 0,0000457 %, equivalente a una petición fallida. Los cuatro thresholds en verde.
+
+Multiplicando la carga por treinta respecto al baseline, el throughput creció dieciocho veces y el p95 once. El sistema mantuvo el comportamiento lineal observado en el escenario de carga, y con 43 ms frente a un objetivo de 300 ms consumió apenas el 14 % del presupuesto de latencia. El escenario no encontró el punto de saturación que buscaba.
+
+El único error merece atención por su instante, no por su magnitud. El marcador [0002] sitúa el timeout a los dos segundos de arrancar, con la carga en su nivel más bajo del escenario, no en el pico de seiscientos usuarios. Apunta al arranque en frío de la máquina virtual de Java: código aún interpretado, compilador JIT sin optimizar las rutas calientes, estructuras internas vacías. La implicación práctica es que el servicio es más vulnerable durante sus primeros segundos que bajo carga sostenida.
+
+Ese hallazgo solo aparece si se examina el tipo de error. Una tasa del 0,0000457 % está cuatro órdenes de magnitud por debajo del umbral del 1 %, de modo que una revisión limitada a la tasa habría concluido que no ocurrió nada.
 
 ## El único error de toda la campaña
 
