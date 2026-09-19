@@ -119,7 +119,22 @@ Los scripts declaran un threshold de p99 menor a 800 ms y lo reportan como cumpl
 
 Extracto de perf/results/load.json que evidencia ambas cosas:
 
-<pre> ```json "http_req_duration{status:200}": { "values": { "avg": 6.960759653377343, "min": 0, "med": 5.5144, "max": 265.6568, "p(90)": 13.9439, "p(95)": 17.2577 }, "thresholds": { "p(95)&lt;300": { "ok": true }, "p(99)&lt;800": { "ok": true } } } ``` </pre>
+```json
+"http_req_duration{status:200}": {
+  "values": {
+    "avg": 6.960759653377343,
+    "min": 0,
+    "med": 5.5144,
+    "max": 265.6568,
+    "p(90)": 13.9439,
+    "p(95)": 17.2577
+  },
+  "thresholds": {
+    "p(95)<300": { "ok": true },
+    "p(99)<800": { "ok": true }
+  }
+}
+```
 
 El threshold aparece evaluado y cumplido, pero el percentil no figura entre los valores publicados. k6 lo calcula internamente para decidir si el umbral se cruza, sin incluirlo en el resumen.
 
