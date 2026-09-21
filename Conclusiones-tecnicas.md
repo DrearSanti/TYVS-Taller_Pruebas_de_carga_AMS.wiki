@@ -47,3 +47,11 @@ La razón es estructural. El defecto de las conexiones no es un error de lógica
 Lo que ninguna de las dos pregunta es cuánto cuesta esa operación cuando se repite miles de veces por segundo. Esa pregunta solo tiene sentido bajo carga, y por eso solo una prueba de carga puede responderla.
 
 La contrapartida es igual de importante: la prueba de carga detectó el síntoma pero no explica la causa. Saber que un camino de código es ciento diez veces más lento que otro no dice por qué. Eso exige métricas del servidor, y es el tema del bloque de observabilidad.
+
+## Las métricas del servidor cambiaron la lectura del defecto
+
+Con Actuator muestreado minuto a minuto, el defecto de conexiones resultó distinto de lo que sugería la prueba de carga sola. Sin pool, la latencia del servidor no es alta desde el principio: crece de forma continua bajo carga constante, de 8 a 115 ms en el tramo sostenido del escenario `load`. Con pool, se mantiene estable entre 40 y 55 ms.
+
+Es decir, el costo de abrir conexiones no aparece como una lentitud fija por petición sino como una degradación que se acumula con el tiempo. Una prueba corta la subestima, y un resumen agregado la esconde por completo. El escenario de resistencia, que se descartó por su duración, es justamente el que mejor la habría mostrado.
+
+Las mismas métricas descartaron la recolección de basura como causa de los máximos aislados, y mostraron que buena parte de la latencia medida por k6 ocurre fuera de la aplicación. El detalle está en [Resultados](Resultados) y en `defectos.md`.
