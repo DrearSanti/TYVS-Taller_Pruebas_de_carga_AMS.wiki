@@ -197,9 +197,24 @@ En reposo la JVM tenía 21 hilos vivos; en el pico, 152. Los hilos de Tomcat ocu
 
 Durante el pico de la corrida con pool, el pool tenía 7 de sus 20 conexiones activas y ningún hilo esperando. Como esa espera ocurre dentro del controlador y quedaría incluida en la latencia del servidor, que se mantuvo baja, el pool no fue el cuello de botella.
 
-<img src="URL_CAPTURA_PICO_SIN_POOL" width="700">
+Consultas manuales durante el pico de la corrida sin pool:
 
-<img src="URL_CAPTURA_PICO_CON_POOL" width="700">
+```
+GET /actuator/metrics/tomcat.threads.busy  →  20.0
+GET /actuator/metrics/jvm.threads.live     →  152.0
+GET /actuator/metrics/process.cpu.usage    →  0.9831716491783805
+```
+
+Consultas manuales durante el pico de la corrida con pool:
+
+```
+GET /actuator/metrics/tomcat.threads.busy           →  64.0
+GET /actuator/metrics/process.cpu.usage             →  1.0
+GET /actuator/metrics/hikaricp.connections.active   →  7.0
+GET /actuator/metrics/hikaricp.connections.pending  →  0.0
+```
+
+Las respuestas completas en JSON de cada minuto están en `perf/results/actuator-antes/` y `perf/results/actuator-despues/`.
 
 ### Timeouts que el servidor no vio
 
