@@ -222,6 +222,12 @@ Las dos advertencias y el aviso que aparecen en la sección de anotaciones no co
 
 Resumen que imprime la función `handleSummary` al cerrar el escenario: 58 948 peticiones completadas, cero iteraciones interrumpidas, p95 de 2 ms y cero resultados de negocio incorrectos. El valor del p95 viene redondeado por la función; la cifra con decimales está en el artefacto.
 
+
+
+<img width="2000" height="532" alt="image" src="https://github.com/user-attachments/assets/1a82a35b-aa87-4ce0-bcb5-83ffbe4fe2d7" />
+<img width="2000" height="779" alt="image" src="https://github.com/user-attachments/assets/a54b0b5a-cfe3-4f68-a5d7-f84adb98350b" />
+Corrida sobre el pull request de observabilidad, que introdujo el pool de conexiones con HikariCP y modificó `pom.xml`, `RegistryConfig.java` y `RegistryRepository.java`. Es la primera ejecución del gate sobre un cambio del código del servicio: las tres anteriores solo tocaron el workflow y la documentación, de modo que no podían degradar nada. Esta sí podía. El gate compiló el servicio con el cambio, lo levantó, ejecutó el escenario baseline y lo aprobó dentro del SLO en cinco minutos y cuarenta y un segundos.
+
 ### Un resultado que confirma una conclusión anterior
 
 El p95 medido en el runner de GitHub coincide con el del anfitrión por loopback, y ambos quedan por debajo del medido contra la máquina virtual.
