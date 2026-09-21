@@ -4,19 +4,19 @@ Con seiscientos usuarios virtuales, el percentil 95 se quedó en 43 ms frente a 
 
 La conclusión honesta de esto no es que el sistema sea excelente, sino que no llegamos a su límite. Una prueba de estrés cuyo propósito es encontrar el punto de saturación y que termina sin encontrarlo dejó una pregunta abierta, no una respondida.
 
-## El crecimiento de la latencia es proporcional, no explosivo
+## El servicio respondió siempre antes de la siguiente petición
 
-Multiplicando la carga por treinta, el throughput creció casi dieciocho veces y la latencia p95 once veces. Esa proporcionalidad es la firma de un sistema que reparte capacidad entre clientes, no de uno que se está ahogando.
+El p95 pasó de 4 a 17 y a 43 ms mientras la carga subía de veinte a seiscientos usuarios. En los tres escenarios esa latencia quedó muy por debajo de la pausa de 100 ms que el script inserta entre peticiones, de modo que el servicio nunca acumuló trabajo pendiente.
 
-Un sistema saturado se comporta distinto: el throughput deja de crecer aunque se agreguen usuarios, y la latencia sube de forma abrupta porque las peticiones empiezan a acumularse en cola. Nada de eso aparece en nuestras mediciones.
+El throughput no sirve para sostener esta conclusión. Con esa pausa, cada escenario tiene un techo de peticiones por segundo fijado por el número de usuarios, y las cifras medidas se ajustan a ese techo. Su crecimiento de un escenario a otro es una consecuencia del diseño del script.
 
-## El defecto de conexiones existe y es medible, pero no llegó a doler
+## El defecto de conexiones existe en el código, pero las pruebas de carga no lo aislaron
 
-La comparación entre los dos scripts es la evidencia más clara de toda la campaña: sobre el mismo hardware y con los mismos veinte usuarios, el endpoint que abre dos conexiones nuevas por petición atiende ciento diez veces menos tráfico que el que no lo hace.
+`registerVoter` abre dos conexiones nuevas por petición sin pool, y eso es un defecto de diseño identificable leyendo el código. Lo que no logramos fue medir su costo con las pruebas de carga.
 
-Ese es un costo enorme en términos relativos. En términos absolutos, sin embargo, 3 650 peticiones por segundo bajo estrés siguen siendo muchas más de las que el SLO de referencia exige, que es de cien por segundo.
+La comparación inicial entre los dos scripts parecía mostrar una diferencia de ciento diez veces, pero los dos golpean el mismo endpoint y el mismo código: la diferencia se debía a que uno pausa 100 ms entre iteraciones y el otro no. La latencia por petición, casi igual en ambos, lo confirma.
 
-La lectura correcta es que el defecto limita la capacidad máxima del sistema sin comprometer el cumplimiento del objetivo en el rango probado. Es deuda técnica, no un incidente.
+El efecto real del pool se midió con métricas del servidor, y se describe en la última sección de esta página.
 
 ## Un modelo cerrado esconde parte de la degradación
 
@@ -24,13 +24,13 @@ Los tres escenarios ejecutados fijan usuarios simultáneos, no tasa de llegada. 
 
 Por tanto, los resultados describen el comportamiento del sistema bajo carga que se adapta a su velocidad, no bajo carga que se le acumula. El tráfico real se parece más a lo segundo.
 
-Esta es la limitación más relevante de nuestras mediciones, y la razón por la que la conclusión anterior sobre el defecto de conexiones debe tomarse como provisional.
+Esta es la limitación más relevante de nuestras mediciones, junto con la pausa de 100 ms del script, y la razón por la que la conclusión sobre la holgura del servicio debe tomarse como provisional.
 
-## El aislamiento del inyector costó dos milisegundos y valió la pena
+## El aislamiento del inyector redujo la contaminación, sin eliminarla
 
-Separar el generador de carga del sistema bajo prueba agregó 2 ms de latencia por petición y no cambió el throughput. A cambio, eliminó la posibilidad de que los números estuvieran contaminados por la competencia entre ambos procesos por la misma CPU.
+Separar el generador de carga del sistema bajo prueba agregó 2 ms de latencia por petición. A cambio, el servicio dejó de competir directamente con k6 por los mismos núcleos del sistema operativo.
 
-Es un intercambio favorable: un costo fijo, conocido y cuantificado, a cambio de eliminar una fuente de error de magnitud desconocida.
+La separación no es completa. La máquina virtual y el anfitrión comparten el procesador físico, y las mediciones del bloque de observabilidad muestran un efecto residual. El intercambio sigue siendo favorable, pero la conclusión correcta es que la contaminación se redujo, no que se eliminó.
 
 ## El único error apareció donde no se esperaba
 
@@ -46,7 +46,7 @@ La razón es estructural. El defecto de las conexiones no es un error de lógica
 
 Lo que ninguna de las dos pregunta es cuánto cuesta esa operación cuando se repite miles de veces por segundo. Esa pregunta solo tiene sentido bajo carga, y por eso solo una prueba de carga puede responderla.
 
-La contrapartida es igual de importante: la prueba de carga detectó el síntoma pero no explica la causa. Saber que un camino de código es ciento diez veces más lento que otro no dice por qué. Eso exige métricas del servidor, y es el tema del bloque de observabilidad.
+La contrapartida es igual de importante: una prueba de carga detecta síntomas pero no explica causas, y a veces ni siquiera detecta el síntoma que uno cree. En esta campaña, una diferencia de throughput que parecía la firma del defecto resultó ser un efecto del diseño del script. Distinguir una cosa de la otra exigió leer el script y medir desde el servidor, que es el tema del bloque de observabilidad.
 
 ## Las métricas del servidor cambiaron la lectura del defecto
 
