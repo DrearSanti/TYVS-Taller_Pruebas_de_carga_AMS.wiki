@@ -267,3 +267,7 @@ Esto matiza la hipótesis planteada arriba, en el análisis del escenario `load`
 El detalle completo está en `defectos.md`, PERF-01. Del lado del servidor, el pool eliminó la degradación progresiva y redujo los fallos de 175 a 44, con una latencia media casi igual. Del lado del cliente, la corrida con pool tuvo menos throughput y cruzó el threshold de p95, pero esa diferencia ocurrió fuera de la aplicación y no se puede atribuir al cambio con este montaje: la VM y k6 comparten el procesador físico del anfitrión (PERF-04).
 
 Cada configuración se midió una sola vez, así que no hay estimación de la variación entre corridas.
+
+La corrección pasó el gate del pipeline antes de integrarse a `master`: el escenario baseline corrió sobre la rama `feature/observabilidad` con los cuatro thresholds en verde.
+
+<img width="944" height="388" alt="image" src="https://github.com/user-attachments/assets/ddbe06a3-3a28-4296-b57a-2004fe502d20" />
