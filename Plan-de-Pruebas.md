@@ -29,18 +29,13 @@ Dos filas merecen mención aparte: la de edad 120 espera VALID y la de edad 121 
 El script genera un identificador único por combinación de usuario virtual e iteración. Esto no es un adorno técnico, resuelve un problema concreto: la regla de unicidad del servicio devuelve DUPLICATED para cualquier identificador ya registrado, así que un dataset con identificadores fijos haría que todo fallara a partir de la segunda iteración.
 
 El rango de identificadores se puede desplazar con la variable `ID_BASE` cuando no se quiere reiniciar el servicio entre corridas. Nosotros optamos por reiniciar, porque el identificador es un entero de Java y el escenario de estrés con seiscientos usuarios consume una porción considerable del rango disponible.
-## Parametrización y correlación
+ ### Pausa entre iteraciones
 
-El script genera un identificador único...
+Los dos scripts difieren en un parámetro que condiciona cualquier comparación entre ellos: la pausa después de cada petición, controlada por la variable `SLEEP_MS`. `register_voter_k6.js` espera 100 ms por defecto; `register_person_k6.js` no espera nada.
 
-El rango de identificadores se puede desplazar con la variable ID_BASE...
+La pausa representa el tiempo que un usuario real tarda entre una acción y la siguiente, y fija un techo al throughput independiente de la capacidad del servicio: con 20 usuarios virtuales y 100 ms de pausa, el máximo ronda las 200 peticiones por segundo. Así, el script de personas mide cuántas peticiones atiende el servicio sin pausas, y el de votantes mide cómo responde bajo un ritmo fijado por el propio script.
 
-### Pausa entre iteraciones          ← lo nuevo va aquí
-
-Los dos scripts difieren en un parámetro...
-
-## Ambiente de pruebas               ← esto ya existe, queda después
-
+La consecuencia para el análisis es directa: entre los dos scripts solo es válido comparar la latencia por petición, no el throughput. La diferencia de throughput entre ambos refleja la pausa, no el comportamiento del servicio.
 ## Ambiente de pruebas
 
 El montaje separa el inyector de carga del sistema bajo prueba: el servicio corre dentro de una máquina virtual con recursos asignados, y k6 corre fuera de ella, en el sistema anfitrión. Son dos sistemas operativos distintos que comparten el mismo equipo físico, de modo que el aislamiento es de procesos y de recursos asignados, no de hardware.
