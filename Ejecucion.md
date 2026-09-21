@@ -189,6 +189,10 @@ No se publica el volcado de `-o json=`, que registra cada punto de dato individu
 
 <img width="2000" height="1055" alt="image" src="https://github.com/user-attachments/assets/fe5974d9-f284-4e51-9c4d-2e099a0fe264" />
 
+<img width="1286" height="406" alt="Screenshot 2026-09-20 at 7 58 23 PM" src="https://github.com/user-attachments/assets/74b752da-b5a4-40b9-b5c6-2268fe3a00e8" />
+<img width="1283" height="602" alt="Screenshot 2026-09-20 at 7 58 36 PM" src="https://github.com/user-attachments/assets/25293128-1eeb-43da-9c36-5752bca25eac" />
+
+
 Corrida sobre el pull request que introdujo el propio workflow. Estado correcto, cinco minutos y cuarenta y cuatro segundos de duración total, y un artefacto publicado: `perf-results-baseline-1`, de 5,19 KB, con el resumen de la corrida.
 
 Las dos advertencias y el aviso que aparecen en la sección de anotaciones no corresponden a fallos de la ejecución: señalan que `actions/setup-java@v4` quedará obsoleto y que la etiqueta `ubuntu-latest` cambiará de versión de Ubuntu en octubre de 2026. Ninguno afecta el resultado del gate. Se dejan registrados porque son deuda de mantenimiento del flujo, no de las pruebas.
