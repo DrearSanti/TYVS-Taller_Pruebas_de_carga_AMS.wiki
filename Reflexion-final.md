@@ -32,11 +32,35 @@ También cambiaría algo del procedimiento: automatizaría el ciclo de reiniciar
 
 ## Antonio Benítez — Observabilidad y defectos
 
-Pendiente.
+### ¿Qué métrica fue la más sensible y por qué?
 
-Preguntas a responder: qué métrica fue la más sensible y por qué, cuál fue el principal cuello de botella y cómo lo mitigaste, qué cambiarías del diseño para mejorar el rendimiento.
+La latencia media del servidor medida minuto a minuto. Fue la única que mostró que el sistema sin pool se degradaba de forma continua bajo carga constante, pasando de 8 a 115 ms en el tramo sostenido. El resumen final de k6 promedia toda la corrida y esconde esa tendencia: un sistema que empieza muy rápido y termina lento produce mejores totales que uno estable, siempre que la prueba sea lo bastante corta.
 
-La sección debería apoyarse en la comparación entre el p95 de k6 y el de `http.server.requests` de Actuator, el conteo de hilos durante el pico, y la medición antes y después de incorporar el pool de conexiones. El taller pide además explicar por qué este defecto no apareció en los tres talleres anteriores sobre el mismo servicio.
+La segunda métrica más reveladora no fue una sola sino una diferencia: la latencia según k6 menos la latencia según Actuator. Entre mis dos corridas la del servidor casi no cambió, de 37 a 44 ms, y la del cliente se duplicó, de 92 a 179 ms. Sin las dos vistas habría concluido que el pool empeoró la aplicación, cuando lo que empeoró fue el tiempo que las peticiones pasaban fuera de ella.
+
+### ¿Cuál fue el principal cuello de botella y cómo lo mitigaste?
+
+La CPU de la máquina virtual, saturada entre 93 y 100 % en ambas corridas. Lo que las métricas del servidor permitieron fue descartar las otras explicaciones: el pool no era el cuello porque ningún hilo esperaba conexión, y la recolección de basura tampoco, porque sus pausas nunca pasaron de 67 ms mientras había peticiones de varios segundos.
+
+Mitigué el defecto de conexiones con HikariCP y el resultado no fue el que esperaba. Del lado del servidor eliminó la degradación progresiva y redujo los fallos a la cuarta parte; del lado del cliente la corrida salió con un 31 % menos de throughput. Esa caída tiene una explicación mecánica: el script pausa 100 ms por iteración, así que con 200 usuarios virtuales el throughput queda fijado por 200 / (100 ms + latencia del cliente). Con 179 ms de latencia eso da unas 720 peticiones por segundo, justo lo observado. El throughput bajó porque subió la latencia del cliente, y esa latencia se generó fuera de la aplicación.
+
+La conclusión honesta es que el ambiente no me permitió separar el efecto del cambio del efecto del anfitrión, que comparte procesador con la VM. Lo documenté como un defecto del montaje (PERF-04) en lugar de forzar una conclusión sobre el pool.
+
+### ¿Qué cambiarías del diseño para mejorar el rendimiento?
+
+Del servicio, mantendría el pool: un sistema que se degrada con el tiempo bajo carga constante es más peligroso en producción que uno con menor throughput pico pero estable.
+
+De la observabilidad, exportaría las métricas a Prometheus en lugar de consultarlas por HTTP. Los percentiles del servidor no quedaron disponibles por `/actuator/metrics`, y muestrear una vez por minuto pierde lo que pasa entre muestras, como las ráfagas de timeouts que ocurrieron en un solo segundo.
+
+Del ambiente, correría k6 en una máquina física distinta. La VM tiene dos núcleos propios solo en el papel. Y mediría cada configuración varias veces: con una sola corrida por lado no sé cuánto de la diferencia es ruido.
+
+### ¿Por qué este defecto no apareció en los talleres anteriores?
+
+Porque no es un error de lógica. Con una petición a la vez, abrir una conexión nueva por operación devuelve el resultado correcto, y eso es lo único que verifican las pruebas unitarias y de integración. En ninguna de mis dos corridas el servicio devolvió un resultado de negocio equivocado: todos los fallos fueron timeouts.
+
+Pero la lección de este bloque va un paso más allá: incluso bajo carga, el defecto no se ve en el número que se reporta al final. Aparece en la forma de la curva a lo largo del tiempo, y solo del lado del servidor. Una prueba de carga sin observabilidad detecta que algo es lento; con observabilidad se puede empezar a decir por qué, y también darse cuenta de cuándo no se puede decir.
+
+## Mateo Ramírez — Integración continua, estructura y plan
 
 ### ¿Qué métrica fue la más sensible y por qué?
 
@@ -67,6 +91,7 @@ Del criterio del gate, mediría la varianza antes de tocar los umbrales. La deci
 Agregaría también un reporte de regresión que compare cada corrida contra el baseline versionado y publique la variación porcentual como información, sin hacer fallar la construcción. Eso le da al revisor la señal que el gate de SLO no puede dar, sin el ruido de fallos rojos por variación normal.
 
 Y cambiaría algo de la documentación, no del código. Los comandos del procedimiento estaban escritos para la consola de Windows, y al ejecutarlos en Git Bash la barra invertida de una ruta se interpretó como carácter de escape y creó una carpeta con el nombre equivocado. El comando era correcto; el supuesto sobre la terminal no estaba escrito en ninguna parte. Un procedimiento reproducible tiene que declarar en qué intérprete se ejecuta, o usar una sintaxis que funcione en los tres.
+
 ### Verificación de reproducibilidad
 
 Antes de cerrar el bloque probé el procedimiento como lo haría alguien ajeno al grupo: cloné el repositorio en una carpeta nueva y seguí el README sin usar nada que ya supiera. Lo hice desde macOS, mientras que el procedimiento original se escribió desde Windows, y esa diferencia fue la que produjo casi todos los hallazgos.
