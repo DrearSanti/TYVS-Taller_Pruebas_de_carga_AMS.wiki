@@ -55,3 +55,7 @@ Un ambiente más representativo partiría de un volumen de datos fijo y conocido
 El procedimiento actual exige interrumpir el proceso de Java, relanzarlo, esperar el arranque y lanzar k6 a mano. Un guion que encadene esos pasos y espere a `/actuator/health` con un bucle eliminaría el riesgo de ejecutar un escenario contra un servicio que todavía no terminó de arrancar, o contra una base sucia de la corrida anterior.
 
 El flujo de integración continua que trae el repositorio ya resuelve esto del lado del pipeline; falta el equivalente para la ejecución local.
+
+### Separar físicamente el inyector
+
+La máquina virtual y k6 comparten el procesador del anfitrión, de modo que la separación es lógica y no física. Con la VM saturando sus dos núcleos, el anfitrión le resta tiempo a ambos procesos, y la latencia medida por k6 incluye esa espera (defecto PERF-04). Ejecutar k6 desde una segunda máquina física eliminaría esa fuente de ruido.
