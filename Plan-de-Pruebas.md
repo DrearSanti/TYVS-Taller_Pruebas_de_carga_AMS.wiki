@@ -48,7 +48,7 @@ La red en modo solo anfitrión tiene la propiedad de ser independiente de la red
 
 El material del curso documenta un caso donde k6 reportó un p95 de 8,3 ms mientras el servidor medía menos de 1 ms, con la CPU del portátil al 99 %. La explicación es que el proceso que genera la carga y el que la atiende competían por los mismos núcleos, de modo que el tiempo medido incluía la espera del propio inyector por CPU.
 
-Con el servicio dentro de una máquina virtual con sus propios dos núcleos asignados, y k6 corriendo fuera, esa contaminación desaparece. El costo de la separación es medible y lo cuantificamos: aparece en [Resultados](Resultados) como la diferencia entre el baseline ejecutado en el anfitrión y el mismo baseline contra la máquina virtual.
+Con el servicio dentro de una máquina virtual con sus propios dos núcleos asignados, y k6 corriendo fuera, esa esa contaminación se reduce de forma considerable, aunque no desaparece del todo: los núcleos virtuales siguen compartiendo el procesador físico con el anfitrión. El costo de la separación es medible y lo cuantificamos: aparece en [Resultados](Resultados) como la diferencia entre el baseline ejecutado en el anfitrión y el mismo baseline contra la máquina virtual.
 
 ## Criterios de aceptación
 
