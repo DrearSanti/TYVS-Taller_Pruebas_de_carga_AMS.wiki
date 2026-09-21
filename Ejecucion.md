@@ -141,6 +141,30 @@ perf/results/*
 
 Las líneas con signo de admiración deben ir después de la regla que ignora la carpeta; en orden inverso no tienen efecto.
 
+## Captura de métricas del servidor
+
+Por defecto, Spring Boot 2.7 expone por HTTP solo `/actuator/health`. Para las corridas con observabilidad el servicio se lanza con dos argumentos adicionales, sin modificar código:
+
+```
+java -jar registraduria-1.0-SNAPSHOT.jar --management.endpoints.web.exposure.include=health,metrics --server.tomcat.mbeanregistry.enabled=true
+```
+
+El primero expone `/actuator/metrics`; el segundo activa las métricas de hilos de Tomcat, que vienen desactivadas. Ambas corridas de una comparación deben lanzarse con exactamente los mismos argumentos.
+
+En una PowerShell del anfitrión, desde la raíz del repositorio, se inicia la captura justo antes de lanzar k6:
+
+```
+powershell -ExecutionPolicy Bypass -File perf\scripts\capturar_actuator.ps1 -Fase antes
+```
+
+El script consulta Actuator una vez por minuto durante quince minutos y guarda cada respuesta en `perf/results/actuator-{fase}/`. Al terminar, las muestras se resumen por minuto con:
+
+```
+powershell -ExecutionPolicy Bypass -File perf\scripts\resumen_actuator.ps1
+```
+
+`handleSummary` sobrescribe `perf/results/load.json` y `summary-voters-load.json`, que son los resultados versionados de la matriz. Después de cada corrida propia hay que renombrar esos dos archivos y restaurar los originales con `git restore perf/results/`.
+
 ## Pipeline de integración continua
 
 El flujo vive en `.github/workflows/perf.yml`. La plantilla original quedó versionada en `perf/ci/github-actions.yml`, pero GitHub Actions solo lee los workflows de `.github/workflows/`, así que desde esa ubicación no se ejecuta.
