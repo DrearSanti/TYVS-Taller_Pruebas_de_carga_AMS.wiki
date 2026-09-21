@@ -38,10 +38,32 @@ Preguntas a responder: qué métrica fue la más sensible y por qué, cuál fue 
 
 La sección debería apoyarse en la comparación entre el p95 de k6 y el de `http.server.requests` de Actuator, el conteo de hilos durante el pico, y la medición antes y después de incorporar el pool de conexiones. El taller pide además explicar por qué este defecto no apareció en los tres talleres anteriores sobre el mismo servicio.
 
-## Mateo Ramírez — Integración continua, estructura y plan
+### ¿Qué métrica fue la más sensible y por qué?
 
-Pendiente.
+Desde mi bloque la respuesta es incómoda: ninguna de las cuatro métricas del gate fue sensible en el rango en que operamos. El p95 se quedó en 2 ms contra un umbral de 300, es decir en el 0,7 % del presupuesto de latencia. Las tres tasas de error quedaron en cero o cuatro órdenes de magnitud por debajo del límite.
 
-Preguntas a responder: qué métrica fue la más sensible y por qué, cuál fue el principal cuello de botella y cómo lo mitigaste, qué cambiarías del diseño para mejorar el rendimiento.
+Eso me obligó a separar dos cosas que había venido tratando como una sola. Una métrica puede moverse mucho y aun así no informar nada al gate. Entre el anfitrión y la máquina virtual el p95 se duplicó, de 2 a 4 ms: en términos relativos es el cambio más grande de toda la campaña, y en términos absolutos es invisible contra un umbral de 300 ms. La sensibilidad no es una propiedad de la métrica, es una relación entre la métrica y el umbral con el que se compara.
 
-La sección debería apoyarse en el diseño de los gates del pipeline, la decisión de qué escenarios corren en cada solicitud de integración y cuáles quedan bajo demanda, y el manejo del arranque del servicio dentro del flujo de integración continua.
+El throughput fue el caso opuesto y igual de instructivo. Dio prácticamente el mismo valor en tres máquinas distintas —196, 195 y 196 peticiones por segundo— no porque las tres tengan la misma capacidad, sino porque el script pausa cien milisegundos por iteración y veinte usuarios virtuales quedan topados en doscientas peticiones por segundo por construcción. En el escenario baseline el throughput no mide el sistema, mide el script.
+
+### ¿Cuál fue el principal cuello de botella y cómo lo mitigaste?
+
+El cuello de botella de mi bloque fue la duración del gate, y es un problema real: un pipeline que tarda media hora deja de ejecutarse, se vuelve opcional, y un gate opcional no es un gate.
+
+Lo primero que encontré al adaptar la plantilla fue que declaraba correr sesenta segundos por escenario mediante `--duration 60s --vus 20`. Esas banderas no hacían nada. Cuando un script define `options.scenarios`, k6 las ignora y usa la definición interna, así que cada paso corría los cinco minutos completos del baseline, no sesenta segundos. El flujo tardaba el doble de lo que su propia documentación afirmaba, y nadie lo habría notado sin abrir el log.
+
+Lo mitigé en dos frentes. Quité las banderas, para que el archivo diga lo que hace. Y reduje el pull request a un solo script en lugar de dos: `register_voter_k6.js` valida latencia y resultado de negocio, mientras que `register_person_k6.js` solo verifica que el cuerpo diga VALID, de modo que el primero es estrictamente más exigente y el segundo no agregaba cobertura. El pipeline pasó de unos doce minutos a cinco cuarenta.
+
+Lo que no pude mitigar es el piso. Cinco minutos es la duración del escenario baseline tal como está escrito en el script, y acortarlo exigiría agregar un escenario nuevo. Decidí no hacerlo: un escenario más corto es un gate que cubre un rango de carga distinto del que documentamos, y prefería un pipeline honesto de cinco minutos a uno rápido que midiera otra cosa.
+
+El segundo obstáculo fue de coordinación y no técnico. El pipeline solo produce evidencia si está en la rama principal antes de que alguien abra un pull request, porque una rama creada antes de que el workflow existiera no lo dispara. Eso impuso un orden entre los tres bloques que había que respetar una sola vez y que después deja de importar.
+
+### ¿Qué cambiarías del diseño para mejorar el rendimiento?
+
+Del gate, agregaría `p(99)` a `summaryTrendStats`. Hoy el umbral de p99 se evalúa y se reporta cumplido, pero el valor no aparece en el resumen porque la lista de estadísticas del script no lo incluye. Tenemos un umbral sobre una cifra que no publicamos, lo cual permite aprobar pero no diagnosticar.
+
+Del criterio del gate, mediría la varianza antes de tocar los umbrales. La decisión de dejarlos en el SLO fue correcta pero está fundada en una sola muestra del runner. Con diez corridas del baseline se sabría cuánto se mueve ese entorno, y solo entonces tendría sentido discutir si un umbral más estrecho es viable. Ajustar un umbral sin conocer la dispersión del entorno es adivinar con apariencia de rigor.
+
+Agregaría también un reporte de regresión que compare cada corrida contra el baseline versionado y publique la variación porcentual como información, sin hacer fallar la construcción. Eso le da al revisor la señal que el gate de SLO no puede dar, sin el ruido de fallos rojos por variación normal.
+
+Y cambiaría algo de la documentación, no del código. Los comandos del procedimiento estaban escritos para la consola de Windows, y al ejecutarlos en Git Bash la barra invertida de una ruta se interpretó como carácter de escape y creó una carpeta con el nombre equivocado. El comando era correcto; el supuesto sobre la terminal no estaba escrito en ninguna parte. Un procedimiento reproducible tiene que declarar en qué intérprete se ejecuta, o usar una sintaxis que funcione en los tres.
