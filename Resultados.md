@@ -187,7 +187,7 @@ Durante cada corrida, el script `perf/scripts/capturar_actuator.ps1` consultó A
 | `jvm.threads.live` | Hilos totales de la JVM |
 | `jvm.gc.pause` | Pausas de recolección de basura |
 | `process.cpu.usage` | Uso de CPU del proceso Java |
-| `hikaricp.connections.active` / `pending` | Conexiones del pool en uso e hilos esperando una (solo con pool) |
+| `hikaricp.connections.active` / `pending` | Conexiones del pool en uso e hilos esperando una. Consultadas a mano durante el pico de la corrida con pool; el script de captura no las incluía en esa corrida |
 
 El servicio se lanzó con `--management.endpoints.web.exposure.include=health,metrics` y `--server.tomcat.mbeanregistry.enabled=true`, sin modificar código. La segunda opción es la que publica las métricas de hilos de Tomcat, que vienen desactivadas por defecto.
 
