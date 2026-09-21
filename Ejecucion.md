@@ -186,9 +186,6 @@ Cada corrida publica un artefacto `perf-results-<escenario>-<número>` con los `
 No se publica el volcado de `-o json=`, que registra cada punto de dato individual y supera los doscientos megabytes por corrida. La carpeta `perf/results/` está excluida del repositorio salvo excepciones explícitas, pero eso no afecta a los artefactos del pipeline, que se publican por un canal distinto.
 
 ### Evidencia de ejecución
-
-<img width="2000" height="1055" alt="image" src="https://github.com/user-attachments/assets/fe5974d9-f284-4e51-9c4d-2e099a0fe264" />
-
 <img width="1286" height="406" alt="Screenshot 2026-09-20 at 7 58 23 PM" src="https://github.com/user-attachments/assets/74b752da-b5a4-40b9-b5c6-2268fe3a00e8" />
 <img width="1283" height="602" alt="Screenshot 2026-09-20 at 7 58 36 PM" src="https://github.com/user-attachments/assets/25293128-1eeb-43da-9c36-5752bca25eac" />
 
