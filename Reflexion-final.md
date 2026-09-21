@@ -1,24 +1,26 @@
-Cada integrante responde las tres preguntas desde su bloque de trabajo.
+Reflexión de cada integrante
 
 ## Santiago Escobar — Ejecución, matriz y análisis
 
 ### ¿Qué métrica fue la más sensible y por qué?
 
-El throughput, por un margen amplio. Entre los dos scripts, con el mismo hardware, el mismo número de usuarios virtuales y el mismo ambiente, la diferencia fue de ciento diez veces: 21 613 peticiones por segundo contra 196. Ninguna otra métrica se movió con esa amplitud ante un cambio de camino de código.
+La más sensible fue la tasa de resultado de negocio incorrecto, y la más engañosa fue el throughput.
 
-El percentil 95 fue notablemente menos sensible. Entre veinte y seiscientos usuarios virtuales pasó de 4 a 43 ms, once veces, mientras la carga se multiplicaba por treinta. Y llegó a 43 ms cuando el objetivo era 300, así que nunca se acercó a dar una señal de alarma.
+La de negocio incorrecto se mantuvo en cero en las corridas válidas, pero cuando encadené tres escenarios sin reiniciar el servicio saltó al 1,97 % y luego al 19,58 %. El servicio no tenía nada malo: los identificadores de la corrida anterior seguían en la base y todo lo que esperaba VALID devolvió DUPLICATED. Ninguna métrica de latencia o de error HTTP lo habría detectado, porque todas esas respuestas fueron 200 OK y rápidas. Es la métrica que valida que el sistema responde lo correcto, y resultó ser también la que detecta que la prueba está mal armada.
 
-Eso deja una lección que no esperaba. El p95 es la métrica sobre la que se escriben los SLO y la que decide si el gate del pipeline pasa, pero en esta campaña fue la que menos información aportó: se mantuvo en verde todo el tiempo, incluso cuando el throughput revelaba que un camino de código era dos órdenes de magnitud más lento que otro. Una prueba que solo mirara el p95 habría concluido que no hay nada que investigar.
+El throughput fue el caso contrario. Al principio lo tomé como la métrica más reveladora: una diferencia de ciento diez veces entre los dos scripts me pareció la evidencia más clara del defecto de conexiones. Estaba equivocado. El script de votantes pausa 100 ms entre iteraciones y el de personas no, así que con veinte usuarios el primero no podía superar unas 196 peticiones por segundo, que es exactamente lo que medí. Los dos scripts golpean el mismo código, y la latencia casi igual en ambos lo delataba.
+
+La lección que me quedo es que una métrica solo es tan buena como el conocimiento del instrumento que la produce. Antes de interpretar un número hay que saber qué lo fija.
 
 ### ¿Cuál fue el principal cuello de botella y cómo lo mitigaste?
 
-El cuello de botella del sistema es la apertura de conexiones sin pool en `registerVoter`, que abre y destruye dos conexiones por petición. Lo detecté por comparación entre los dos scripts, pero no lo mitigué: la corrección con HikariCP y su medición corresponden al bloque de Antonio, y adelantarme habría invalidado su medición del antes.
+El defecto más visible en el código es la apertura de conexiones sin pool en `registerVoter`, pero mis pruebas de carga no lograron aislar su costo, por la razón explicada en la respuesta anterior. Su corrección y su medición con métricas del servidor corresponden al bloque de Antonio.
 
 El cuello de botella que sí tuve que resolver fue metodológico, y apareció antes de tener un solo número confiable. La primera corrida la hice con k6 y el servicio compitiendo por los mismos núcleos del portátil, que es exactamente el error que el material del curso documenta con el caso del p95 inflado a 8,3 ms.
 
-Lo mitigué montando el servicio en una máquina virtual con dos núcleos y cuatro gigabytes propios, en una red virtual aislada, dejando k6 en el anfitrión. Luego medí el costo de esa decisión repitiendo el baseline en ambos ambientes: dos milisegundos adicionales por petición, sin pérdida de throughput.
+Lo mitigué montando el servicio en una máquina virtual con dos núcleos y cuatro gigabytes propios, en una red virtual aislada, dejando k6 en el anfitrión. Luego medí el costo de esa decisión repitiendo el baseline en ambos ambientes: dos milisegundos adicionales por petición.
 
-Lo que más me sirvió de ese ejercicio fue entender por qué esos dos números juntos significan algo. Si la red virtual hubiera sido el cuello de botella, el throughput habría caído. Como no cayó y solo subió la latencia, supe que era un costo fijo de tránsito y no una limitación de capacidad. Dos métricas que por separado no dicen nada, juntas responden la pregunta.
+La separación tiene un límite que conviene reconocer: la máquina virtual comparte el procesador físico con el anfitrión, así que la competencia entre inyector y servidor se reduce pero no desaparece. Una separación completa exigiría dos equipos.
 
 ### ¿Qué cambiarías del diseño para mejorar el rendimiento?
 
@@ -28,7 +30,9 @@ Del diseño de las pruebas, cambiaría el modelo de carga. Los tres escenarios q
 
 Eso pone en duda mi propia conclusión principal. Dije que el sistema escala bien porque la latencia creció de forma proporcional, pero esa proporcionalidad puede ser en parte un artefacto del modelo cerrado. El escenario de llegada constante que trae el script y que no alcancé a correr es el que resolvería la duda.
 
-También cambiaría algo del procedimiento: automatizaría el ciclo de reiniciar el servicio, esperar a que responda y lanzar k6. Lo hice a mano cuatro veces, y en una de ellas casi corro un escenario contra una base sucia de la corrida anterior, lo que habría producido una tasa de fallo del cien por ciento sin que el servicio tuviera nada malo.
+Cambiaría también la pausa del script. Con 100 ms entre iteraciones, seiscientos usuarios virtuales ejercen mucha menos presión de la que sugiere la cifra, y es probable que esa sea la razón por la que el escenario de estrés no encontró el punto de saturación. Para una prueba de capacidad correría los escenarios sin pausa.
+
+También cambiaría algo del procedimiento: automatizaría el ciclo de reiniciar el servicio, esperar a que responda y lanzar k6. Lo hice a mano varias veces, y en una de ellas encadené tres escenarios contra una base sucia de la corrida anterior, lo que disparó la tasa de resultado incorrecto sin que el servicio tuviera nada malo y me hizo perder esas corridas.
 
 ## Antonio Benítez — Observabilidad y defectos
 
