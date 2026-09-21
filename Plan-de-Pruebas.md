@@ -37,6 +37,7 @@ Los dos scripts difieren en un parámetro que condiciona cualquier comparación 
 La pausa representa el tiempo que un usuario real tarda entre una acción y la siguiente, y fija un techo al throughput independiente de la capacidad del servicio: con 20 usuarios virtuales y 100 ms de pausa, el máximo ronda las 200 peticiones por segundo. Así, el script de personas mide cuántas peticiones atiende el servicio sin pausas, y el de votantes mide cómo responde bajo un ritmo fijado por el propio script.
 
 La consecuencia para el análisis es directa: entre los dos scripts solo es válido comparar la latencia por petición, no el throughput. La diferencia de throughput entre ambos refleja la pausa, no el comportamiento del servicio.
+
 ## Ambiente de pruebas
 
 El montaje separa el inyector de carga del sistema bajo prueba: el servicio corre dentro de una máquina virtual con recursos asignados, y k6 corre fuera de ella, en el sistema anfitrión. Son dos sistemas operativos distintos que comparten el mismo equipo físico, de modo que el aislamiento es de procesos y de recursos asignados, no de hardware.
@@ -55,7 +56,7 @@ La red en modo solo anfitrión tiene la propiedad de ser independiente de la red
 
 El material del curso documenta un caso donde k6 reportó un p95 de 8,3 ms mientras el servidor medía menos de 1 ms, con la CPU del portátil al 99 %. La explicación es que el proceso que genera la carga y el que la atiende competían por los mismos núcleos, de modo que el tiempo medido incluía la espera del propio inyector por CPU.
 
-Con el servicio dentro de una máquina virtual con sus propios dos núcleos asignados, y k6 corriendo fuera, esa esa contaminación se reduce de forma considerable, aunque no desaparece del todo: los núcleos virtuales siguen compartiendo el procesador físico con el anfitrión. El costo de la separación es medible y lo cuantificamos: aparece en [Resultados](Resultados) como la diferencia entre el baseline ejecutado en el anfitrión y el mismo baseline contra la máquina virtual.
+Con el servicio dentro de una máquina virtual con sus propios dos núcleos asignados, y k6 corriendo fuera, esa contaminación se reduce de forma considerable, aunque no desaparece del todo: los núcleos virtuales siguen compartiendo el procesador físico con el anfitrión. El costo de la separación es medible y lo cuantificamos: aparece en [Resultados](Resultados) como la diferencia entre el baseline ejecutado en el anfitrión y el mismo baseline contra la máquina virtual.
 
 ## Criterios de aceptación
 
@@ -72,11 +73,12 @@ Estos cuatro criterios están codificados como thresholds en el script. Cuando u
 
 | Riesgo | Efecto | Mitigación aplicada |
 | --- | --- | --- |
-| Inyector saturado | Latencias infladas que no corresponden al servicio | Inyector y servidor en máquinas separadas |
+| Inyector saturado | Latencias infladas que no corresponden al servicio | Inyector y servidor en sistemas separados; la CPU física sigue compartida |
 | Estado sucio entre corridas | Identificadores repetidos que devuelven DUPLICATED en masa | Reinicio del servicio antes de cada escenario |
 | Dirección de red variable | Comandos documentados que dejan de funcionar | Dirección estática fijada en netplan |
 | Resolución del reloj del sistema | Percentiles por debajo del milisegundo sin significado real | Declarado como limitación en el análisis |
 | Errores intermitentes ignorados | Un fallo puntual que pasa desapercibido bajo el umbral del 1 % | Revisión del tipo de error, no solo de la tasa |
+| Pausa del script dominando el throughput | Cifras de peticiones por segundo que no reflejan la capacidad del servicio | Análisis basado en latencia; throughput reportado como consecuencia del diseño del script |
 
 ## Lo que queda fuera de este plan
 
