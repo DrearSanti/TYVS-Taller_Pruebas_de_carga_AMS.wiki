@@ -29,6 +29,17 @@ Dos filas merecen mención aparte: la de edad 120 espera VALID y la de edad 121 
 El script genera un identificador único por combinación de usuario virtual e iteración. Esto no es un adorno técnico, resuelve un problema concreto: la regla de unicidad del servicio devuelve DUPLICATED para cualquier identificador ya registrado, así que un dataset con identificadores fijos haría que todo fallara a partir de la segunda iteración.
 
 El rango de identificadores se puede desplazar con la variable `ID_BASE` cuando no se quiere reiniciar el servicio entre corridas. Nosotros optamos por reiniciar, porque el identificador es un entero de Java y el escenario de estrés con seiscientos usuarios consume una porción considerable del rango disponible.
+## Parametrización y correlación
+
+El script genera un identificador único...
+
+El rango de identificadores se puede desplazar con la variable ID_BASE...
+
+### Pausa entre iteraciones          ← lo nuevo va aquí
+
+Los dos scripts difieren en un parámetro...
+
+## Ambiente de pruebas               ← esto ya existe, queda después
 
 ## Ambiente de pruebas
 
