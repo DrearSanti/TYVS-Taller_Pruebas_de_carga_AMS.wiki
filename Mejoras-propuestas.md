@@ -8,7 +8,7 @@ El método `registerVoter` realiza dos operaciones de base de datos por petició
 
 HikariCP viene incluido con Spring Boot, de modo que la corrección consiste en configurar el origen de datos para que lo use en lugar de abrir conexiones directamente. Es un cambio acotado con un efecto esperado alto, dado que la comparación entre los dos scripts muestra una diferencia de dos órdenes de magnitud atribuible a este camino.
 
-La medición antes y después corresponde al bloque de observabilidad.
+La corrección se aplicó en la rama `feature/observabilidad`. Eliminó la degradación progresiva de la latencia del servidor, pero no aumentó el throughput medido por k6; el análisis está en [Resultados](Resultados), sección de correlación con métricas del servidor.
 
 ### Revisar el comportamiento en arranque en frío
 
