@@ -142,4 +142,81 @@ Se sabe entonces que el p99 estuvo por debajo de 800 ms en las tres corridas, pe
 
 ## Correlación con métricas del servidor
 
-Pendiente. Esta sección la completa Antonio con la comparación entre el p95 medido por k6 y el que reporta `http.server.requests` de Actuator, el conteo de hilos activos durante el pico, y la medición antes y después de incorporar un pool de conexiones.
+Las mediciones de esta sección son de Antonio Benítez y se tomaron en un ambiente distinto al de la matriz: VM con Ubuntu Server 24.04.4, 2 vCPU y 4 GB de RAM sobre otro equipo anfitrión, en la red 192.168.231.0/24. Sus números absolutos no son comparables con los de la matriz; lo que importa es la comparación interna entre sus dos corridas del escenario `load`, una sin pool de conexiones y otra con HikariCP, ambas con el servicio recién reiniciado.
+
+### Cómo se midió
+
+Durante cada corrida, el script `perf/scripts/capturar_actuator.ps1` consultó Actuator una vez por minuto y guardó cada respuesta en `perf/results/actuator-{fase}/`.
+
+| Métrica | Qué indica |
+| --- | --- |
+| `http.server.requests` (uri `/register`) | Conteo, tiempo total y máximo reciente de las peticiones, medidos dentro de la aplicación |
+| `tomcat.threads.busy` | Hilos de Tomcat atendiendo una petición en ese instante |
+| `jvm.threads.live` | Hilos totales de la JVM |
+| `jvm.gc.pause` | Pausas de recolección de basura |
+| `process.cpu.usage` | Uso de CPU del proceso Java |
+| `hikaricp.connections.active` / `pending` | Conexiones del pool en uso e hilos esperando una (solo con pool) |
+
+El servicio se lanzó con `--management.endpoints.web.exposure.include=health,metrics` y `--server.tomcat.mbeanregistry.enabled=true`, sin modificar código. La segunda opción es la que publica las métricas de hilos de Tomcat, que vienen desactivadas por defecto.
+
+La comparación que se buscaba era entre el p95 de k6 y el del servidor, pero la métrica de percentiles no quedó disponible a través de `/actuator/metrics` pese a configurarse. Por eso la comparación se hace sobre la latencia media, calculada como tiempo total entre conteo. `perf/scripts/resumen_actuator.ps1` convierte las muestras acumuladas en valores por minuto.
+
+### Cliente frente a servidor
+
+| | Sin pool | Con pool |
+| --- | --- | --- |
+| Peticiones | 742 489 | 513 233 |
+| Throughput medio | 884 req/s | 611 req/s |
+| p95 según k6 | 294,6 ms | 384,5 ms |
+| Latencia media según k6 | 91,5 ms | 178,7 ms |
+| Latencia media según Actuator | 37,4 ms | 44,1 ms |
+| Tiempo fuera de la aplicación | ~54 ms | ~135 ms |
+
+k6 mide desde que envía la petición hasta que recibe la respuesta. Actuator mide desde que la petición entra al controlador hasta que sale. La diferencia es todo lo demás: la red, la cola de conexiones de Tomcat, y el tiempo que k6 o la VM pasan esperando CPU.
+
+Entre las dos corridas, la latencia del servidor casi no cambió y la del cliente se duplicó. Mirando solo k6, la conclusión sería que el pool empeoró la aplicación; mirando ambas, lo que empeoró fue el tiempo fuera de ella, que no depende del código modificado. Por eso las conclusiones sobre el pool se apoyan en la columna del servidor.
+
+### Evolución en el tiempo
+
+Muestras del tramo sostenido de 200 usuarios virtuales:
+
+| Minuto | Sin pool: req/s | Sin pool: latencia servidor | Con pool: req/s | Con pool: latencia servidor |
+| --- | --- | --- | --- | --- |
+| 3 | 1 276 | 8,3 ms | 611 | 69,9 ms |
+| 6 | 1 029 | 38,4 ms | 672 | 52,2 ms |
+| 9 | 988 | 41,7 ms | 699 | 43,5 ms |
+| 11 | 938 | 49,8 ms | 726 | 38,9 ms |
+
+Sin pool, el sistema arranca con el doble de throughput y se degrada minuto a minuto bajo carga constante; hacia el final del tramo sostenido la latencia del servidor llegó a 115 ms. Con pool, arranca más lento y se mantiene estable. Las curvas se cruzan cerca del minuto 11.
+
+El resumen de k6 promedia toda la corrida y esconde por completo esa diferencia de forma: un sistema que empieza muy rápido y termina lento puede producir mejores totales que uno estable, siempre que la prueba sea lo bastante corta.
+
+### Hilos y CPU
+
+En reposo la JVM tenía 21 hilos vivos; en el pico, 152. Los hilos de Tomcat ocupados oscilaron entre 15 y 102 sin pool y entre 20 y 142 con pool, siempre por debajo del máximo de 200. La CPU del proceso estuvo entre 93 y 100 % en el tramo sostenido de ambas corridas.
+
+Durante el pico de la corrida con pool, el pool tenía 7 de sus 20 conexiones activas y ningún hilo esperando. Como esa espera ocurre dentro del controlador y quedaría incluida en la latencia del servidor, que se mantuvo baja, el pool no fue el cuello de botella.
+
+<img src="URL_CAPTURA_PICO_SIN_POOL" width="700">
+
+<img src="URL_CAPTURA_PICO_CON_POOL" width="700">
+
+### Timeouts que el servidor no vio
+
+El script corta cada petición a los 2 000 ms. La corrida con pool registró 44 timeouts, 37 de ellos entre los segundos 620 y 621. En ese minuto, la latencia máxima medida por el servidor fue de unos 1,4 s.
+
+Si el servidor nunca tardó más de 1,4 s y el cliente esperó más de 2 s, esas peticiones se demoraron antes de llegar al controlador: en la cola de Tomcat, o con la VM sin tiempo de CPU. Que casi cuarenta fallaran en el mismo segundo indica un congelamiento general y no una lentitud pareja.
+
+La corrida sin pool muestra el caso opuesto: el máximo de k6 fue 2 018 ms, pegado al timeout, mientras el servidor registró peticiones de hasta 4 099 ms. Son peticiones que el cliente abandonó y que el servidor siguió procesando. Esa corrida tuvo 175 fallos, contra 44 con pool.
+
+### La recolección de basura no explica la cola larga
+
+En ninguna de las dos corridas una pausa de GC superó los 67 ms, y el tiempo total en GC fue de alrededor de medio segundo por minuto. En las mismas corridas hubo peticiones de 2 a 4 segundos.
+
+Esto matiza la hipótesis planteada arriba, en el análisis del escenario `load` y en la observación sobre la resolución de las mediciones, que atribuía los máximos aislados a pausas de GC. En este ambiente las pausas existen pero son demasiado cortas para producir los valores extremos, que se explican mejor por espera de CPU. No se puede afirmar lo mismo de las corridas de la matriz, que se hicieron en otro equipo y sin métricas del servidor.
+
+### Antes y después del pool
+
+El detalle completo está en `defectos.md`, PERF-01. Del lado del servidor, el pool eliminó la degradación progresiva y redujo los fallos de 175 a 44, con una latencia media casi igual. Del lado del cliente, la corrida con pool tuvo menos throughput y cruzó el threshold de p95, pero esa diferencia ocurrió fuera de la aplicación y no se puede atribuir al cambio con este montaje: la VM y k6 comparten el procesador físico del anfitrión (PERF-04).
+
+Cada configuración se midió una sola vez, así que no hay estimación de la variación entre corridas.
