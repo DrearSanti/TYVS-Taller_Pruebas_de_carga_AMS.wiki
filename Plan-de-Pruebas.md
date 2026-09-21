@@ -32,7 +32,7 @@ El rango de identificadores se puede desplazar con la variable `ID_BASE` cuando 
 
 ## Ambiente de pruebas
 
-El montaje separa el inyector de carga del sistema bajo prueba en dos máquinas distintas.
+El montaje separa el inyector de carga del sistema bajo prueba: el servicio corre dentro de una máquina virtual con recursos asignados, y k6 corre fuera de ella, en el sistema anfitrión. Son dos sistemas operativos distintos que comparten el mismo equipo físico, de modo que el aislamiento es de procesos y de recursos asignados, no de hardware.
 
 | Componente | Dónde corre | Especificación |
 | --- | --- | --- |
